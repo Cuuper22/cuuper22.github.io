@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Frankengraft Protocol v5: can a neuron survive inside another model's body?</title>
+<meta name="description" content="A controlled study of transplanting individual neurons between language models, from the same model to a different family. v5 adds closed-form rotations (Plato's Key) and donor-free weight imprinting (Plato's Imprint).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Spectral:ital,wght@0,400;0,500;0,700;1,400&family=Courier+Prime:wght@400;700&family=Reenie+Beanie&display=swap">
+<style>
+/* Layout: a night laboratory notebook. One long ledger column with wide "specimen" bands (ladder, ward, wall) that break out to full width. Deliberately single dark look. */
+:root{
+  --night:#0b120f; --slab:#121c17; --slab2:#18251f;
+  --parchment:#e9dcbf; --ink-dim:#a99d84;
+  --galvanic:#86eefe; --thread:#d9483b; --brass:#caa24c; --formalin:#a6d277; --bruise:#8d6bb8; --cork:#5b4027;
+  --f-black:"UnifrakturMaguntia","Old English Text MT",Georgia,serif;
+  --f-head:"IM Fell English SC","IM Fell English",Georgia,serif;
+  --f-fell:"IM Fell English",Georgia,serif;
+  --f-body:"Spectral",Georgia,"Times New Roman",serif;
+  --f-mono:"Courier Prime","Courier New",ui-monospace,monospace;
+  --f-hand:"Reenie Beanie","Segoe Print","Bradley Hand",cursive;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--night)}
+body{margin:0;background:var(--night);color:var(--parchment);font-family:var(--f-body);font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.05;background-image:radial-gradient(var(--parchment) .6px,transparent .7px);background-size:3px 3px}
+.wrap{position:relative;z-index:1;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.col{max-width:760px;margin:0 auto}
+.wide{max-width:1180px;margin:0 auto}
+section{padding-block:56px 24px}
+h1,h2,h3{text-wrap:balance;margin:0;font-weight:400}
+h2{font-family:var(--f-head);font-size:clamp(28px,4.4vw,42px);color:var(--parchment);letter-spacing:.01em;line-height:1.05}
+h2 .no{font-family:var(--f-mono);font-size:13px;color:var(--brass);letter-spacing:.18em;display:block;margin-bottom:10px}
+h3{font-family:var(--f-head);font-size:22px;color:var(--parchment)}
+p{margin:0 0 1em}
+a{color:var(--galvanic);text-decoration-thickness:1px;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px dashed var(--galvanic);outline-offset:3px}
+.lede{font-size:19px}
+.dim{color:var(--ink-dim)}
+.label{font-family:var(--f-mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--brass)}
+.stitch{height:14px;margin:36px 0;background:
+  repeating-linear-gradient(90deg,transparent 0 10px,var(--thread) 10px 22px,transparent 22px 30px) center/100% 2px no-repeat,
+  repeating-linear-gradient(90deg,transparent 0 13px,var(--thread) 13px 15px,transparent 15px 30px) center/100% 14px no-repeat;opacity:.75}
+.back{font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+
+.hero{padding-block:28px 10px}
+.hero-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--f-mono);font-size:12px;color:var(--ink-dim);letter-spacing:.12em;text-transform:uppercase}
+.hero h1{font-family:var(--f-black);font-size:clamp(54px,11vw,128px);line-height:.92;margin-top:18px;text-shadow:0 0 28px rgba(134,238,254,.18)}
+.hero h1 .sub{display:block;font-family:var(--f-fell);font-style:italic;font-size:clamp(20px,3vw,28px);color:var(--ink-dim);margin-top:14px;text-shadow:none}
+.coil{position:relative;margin-top:22px;border:1px solid #23362c;background:radial-gradient(ellipse at 50% 60%,#13241c 0%,var(--night) 70%);border-radius:2px;overflow:hidden}
+.coil canvas{display:block;width:100%;height:auto;aspect-ratio:1180/420;max-width:100%}
+.coil .tag{position:absolute;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);background:rgba(11,18,15,.75);padding:3px 7px;border:1px solid #3a3020}
+.coil .t-l{left:12px;top:12px}.coil .t-r{right:12px;top:12px}
+.coil .t-b{left:50%;bottom:12px;transform:translateX(-50%);color:var(--galvanic);border-color:#26464d;white-space:nowrap}
+.ask{display:grid;grid-template-columns:1fr;gap:18px;margin-top:28px}
+.ask .quote{font-family:var(--f-fell);font-style:italic;font-size:22px;line-height:1.35;border-left:2px solid var(--thread);padding-left:16px}
+.ask .quote small{display:block;font-family:var(--f-mono);font-style:normal;font-size:12px;color:var(--ink-dim);margin-top:6px}
+@media (min-width:860px){.ask{grid-template-columns:1.25fr .75fr;align-items:start}}
+.revised{margin-top:18px;border:1px dashed var(--formalin);padding:14px 16px;background:rgba(166,210,119,.04);font-size:15.5px}
+.revised b{color:var(--formalin);font-weight:500}
+.revised ul{margin:.5em 0 0;padding-left:1.1em}.revised li{margin-bottom:.35em}
+
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:24px}
+.case{background:var(--slab);border:1px solid #2a3a30;padding:18px 18px 14px;position:relative;min-width:0}
+.case.new{border-color:var(--galvanic);box-shadow:0 0 0 1px rgba(134,238,254,.15)}
+.case::after{content:"";position:absolute;right:-1px;top:-1px;width:26px;height:26px;background:linear-gradient(225deg,var(--night) 50%,#2a3a30 50%)}
+.case .yr{font-family:var(--f-mono);font-size:12px;color:var(--brass)}
+.case .yr b{color:var(--galvanic);font-weight:400}
+.case h3{font-size:19px;margin:6px 0 8px;line-height:1.2}
+.case p{font-size:15px;line-height:1.5;margin-bottom:.6em}
+.case .margin{font-family:var(--f-hand);font-size:22px;line-height:1.05;color:var(--thread);transform:rotate(-1.2deg);margin-top:8px}
+.gap-callout{margin-top:22px;border:1px dashed var(--galvanic);padding:16px 18px;background:rgba(134,238,254,.04)}
+.gap-callout b{color:var(--galvanic);font-weight:500}
+
+.ladder{display:grid;grid-template-columns:1fr;margin-top:26px;border:1px solid #2a3a30;background:var(--slab)}
+@media (min-width:900px){.ladder{grid-template-columns:330px 1fr}}
+.rungs{display:flex;flex-direction:column;border-right:1px solid #2a3a30}
+.rung{all:unset;cursor:pointer;display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:13px 16px;border-bottom:1px solid #22322a;color:var(--parchment)}
+.rung:last-child{border-bottom:none}
+.rung .n{font-family:var(--f-mono);color:var(--brass);font-size:13px}
+.rung .nm{font-family:var(--f-head);font-size:19px;line-height:1.1}
+.rung .nm small{display:block;font-family:var(--f-mono);font-size:11px;color:var(--ink-dim);letter-spacing:.06em;margin-top:3px}
+.rung .risk{width:56px;height:20px}
+.rung[aria-pressed="true"]{background:linear-gradient(90deg,rgba(217,72,59,.18),transparent)}
+.rung[aria-pressed="true"] .nm{color:var(--galvanic)}
+.rung.bonus .nm{color:var(--bruise)}
+.rung-detail{padding:20px 22px;min-width:0}
+.rung-detail .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ekg{width:100%;height:90px;display:block;margin:14px 0 6px;background:#0a110d;border:1px solid #20302a}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:15px;margin-top:10px}
+.kv dt{font-family:var(--f-mono);font-size:12px;color:var(--brass);letter-spacing:.08em;text-transform:uppercase;padding-top:3px}
+.kv dd{margin:0;min-width:0}
+@media (max-width:520px){.kv{grid-template-columns:1fr}.kv dt{padding-top:8px}}
+
+.organs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:24px}
+.jar{position:relative;background:linear-gradient(180deg,rgba(166,210,119,.05),rgba(166,210,119,.12));border:1px solid #2f4535;border-radius:60px 60px 10px 10px;padding:30px 18px 18px;min-width:0}
+.jar::before{content:"";position:absolute;left:22%;right:22%;top:-9px;height:12px;background:var(--brass);border-radius:3px;opacity:.85}
+.jar .glyph{width:100%;height:84px;display:block}
+.jar h3{font-size:19px;margin:8px 0 4px}
+.jar .what{font-family:var(--f-mono);font-size:12px;color:var(--formalin);letter-spacing:.06em}
+.jar p{font-size:15px;line-height:1.45;margin:.5em 0 0}
+.excl{margin-top:16px;font-size:15px;color:var(--ink-dim)}
+
+.op{display:grid;grid-template-columns:1fr;gap:20px;margin-top:22px}
+@media (min-width:920px){.op{grid-template-columns:1.1fr .9fr}}
+.op-stage{background:#0a110d;border:1px solid #23362c;min-width:0}
+.op-stage svg{display:block;width:100%;height:auto}
+.op-steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.op-steps button{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:13px;padding:6px 10px;border:1px solid #3a4a40;color:var(--ink-dim)}
+.op-steps button[aria-pressed="true"]{border-color:var(--galvanic);color:var(--galvanic);background:rgba(134,238,254,.06)}
+.op-text h3{font-size:24px}
+.op-text .step-k{font-family:var(--f-mono);font-size:12px;color:var(--brass);letter-spacing:.16em;text-transform:uppercase}
+.op-text ul{padding-left:1.1em;margin:.6em 0 0}
+.op-text li{margin-bottom:.45em;font-size:16px}
+
+.mathbox{margin-top:18px;background:#0a110d;border:1px solid #26464d;padding:16px 18px}
+.mathbox .eq{font-family:var(--f-mono);font-size:15px;color:var(--galvanic);overflow-x:auto;white-space:nowrap;padding:8px 0}
+.mathbox p{font-size:15px;margin:.4em 0 0}
+
+.pharm{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:22px}
+.vial{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start;background:var(--slab);border:1px solid #2a3a30;padding:14px 16px;min-width:0}
+.vial.new{border-color:var(--galvanic)}
+.vial .bottle{width:44px;height:64px}
+.vial h3{font-size:18px;line-height:1.15}
+.vial .code{font-family:var(--f-mono);font-size:12px;color:var(--brass)}
+.vial p{font-size:15px;line-height:1.45;margin:.35em 0 0}
+
+.ward-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.chip{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:13px;padding:6px 11px;border:1px solid #3a4a40;color:var(--ink-dim)}
+.chip[aria-pressed="true"]{border-color:var(--formalin);color:var(--formalin);background:rgba(166,210,119,.07)}
+.ward-scroll{overflow-x:auto;margin-top:16px;border:1px solid #23362c;background:#0a110d}
+.ward{display:grid;grid-template-columns:150px repeat(8,minmax(104px,1fr));min-width:1000px}
+.ward .hd{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;overflow-wrap:anywhere;text-transform:uppercase;color:var(--brass);padding:10px 8px;border-bottom:1px solid #23362c;border-right:1px solid #18241e;line-height:1.3}
+.ward .rh{font-family:var(--f-head);font-size:16px;padding:10px 12px;border-bottom:1px solid #18241e;border-right:1px solid #23362c;display:flex;flex-direction:column;justify-content:center;line-height:1.15}
+.ward .rh small{font-family:var(--f-mono);font-size:10.5px;color:var(--ink-dim)}
+.cell{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border-bottom:1px solid #18241e;border-right:1px solid #18241e;min-height:96px}
+.cell:hover{background:rgba(134,238,254,.05)}
+.cell[aria-pressed="true"]{background:rgba(217,72,59,.14);box-shadow:inset 0 0 0 1px var(--thread)}
+.cell svg{width:44px;height:58px}
+.cell .v{font-family:var(--f-mono);font-size:11px;color:var(--ink-dim);font-variant-numeric:tabular-nums}
+.cell.na{cursor:not-allowed;opacity:.55}
+.cell.na .v{color:var(--bruise)}
+.ward-foot{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media (min-width:900px){.ward-foot{grid-template-columns:1fr 1fr}}
+.chart{background:var(--slab);border:1px solid #2a3a30;padding:16px 18px;min-width:0}
+.chart .k{font-family:var(--f-mono);font-size:12px;color:var(--brass);letter-spacing:.14em;text-transform:uppercase}
+.chart h3{font-size:21px;margin:4px 0 8px}
+.chart p{font-size:15px;line-height:1.5}
+.counter{display:flex;flex-wrap:wrap;gap:18px;margin-top:6px}
+.counter div{min-width:120px}
+.counter b{display:block;font-family:var(--f-mono);font-size:28px;color:var(--galvanic);font-weight:400;font-variant-numeric:tabular-nums}
+.counter span{font-family:var(--f-mono);font-size:11px;color:var(--ink-dim);letter-spacing:.08em;text-transform:uppercase}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--f-mono);font-size:12px;color:var(--ink-dim);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:6px;border:1px solid #3a4a40}
+
+.vitals{margin-top:22px;background:#08100c;border:1px solid #23362c;padding:12px}
+.vitals canvas{display:block;width:100%;height:340px;max-width:100%}
+.vital-defs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px}
+.vdef{border-top:2px solid var(--c,#555);padding-top:10px;min-width:0}
+.vdef .nm{font-family:var(--f-head);font-size:19px}
+.vdef .f{font-family:var(--f-mono);font-size:13px;color:var(--galvanic);margin:4px 0;overflow-wrap:anywhere}
+.vdef p{font-size:15px;line-height:1.45;margin:0}
+.verdict{margin-top:20px;border:1px solid var(--brass);padding:16px 18px;background:rgba(202,162,76,.05)}
+.verdict h3{color:var(--brass);font-size:20px}
+.verdict ol{margin:.5em 0 0;padding-left:1.2em}
+.verdict li{margin-bottom:.35em}
+
+.wall-scroll{overflow:hidden;margin:20px auto 0;max-width:1112px;position:relative;border:6px solid #3b2a19;box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
+.wall{position:relative;width:1100px;height:640px;transform-origin:0 0;background:
+  radial-gradient(circle at 20% 30%,rgba(0,0,0,.18) 0 2px,transparent 3px) 0 0/23px 19px,
+  radial-gradient(circle at 70% 60%,rgba(255,255,255,.05) 0 1px,transparent 2px) 0 0/17px 13px,
+  linear-gradient(135deg,#6b4b2e,#5a3d24 40%,#6a4a2c);touch-action:none}
+.wall svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.note{position:absolute;width:170px;padding:10px 12px 12px;background:#efe6c8;color:#2b2218;font-family:var(--f-hand);font-size:23px;line-height:1.02;box-shadow:2px 4px 10px rgba(0,0,0,.45);cursor:grab;user-select:none;touch-action:none}
+.note.y{background:#f3dd7a}.note.p{background:#e9c6c0}.note.b{background:#cfe0e6}.note.g{background:#d6ecbf}
+.note::before{content:"";position:absolute;top:-7px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a80,#b3261e);box-shadow:1px 2px 2px rgba(0,0,0,.5)}
+.note.lit{outline:3px solid var(--galvanic)}
+.note small{display:block;font-family:var(--f-mono);font-size:10px;color:#6b5a44;margin-top:6px;line-height:1.2}
+.wall-cap{font-family:var(--f-hand);font-size:24px;color:var(--thread);margin-top:10px}
+
+.seals{display:grid;grid-template-columns:1fr;gap:12px;margin-top:20px}
+.seal{display:grid;grid-template-columns:58px 1fr;gap:14px;align-items:start}
+.seal .wax{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ef6a5c,#9e2a20 70%);display:grid;place-items:center;font-family:var(--f-head);font-size:22px;color:#f6d6cf;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.seal.new .wax{background:radial-gradient(circle at 35% 30%,#a9f3ff,#2c7f8c 70%);color:#08262b}
+.seal p{margin:0}
+.seal b{font-weight:500}
+.seal .t{font-size:14px;color:var(--ink-dim);display:block;margin-top:4px}
+
+.crash{display:grid;grid-template-columns:1fr;gap:10px;margin-top:18px}
+.crash .row{display:grid;grid-template-columns:1fr;gap:4px 18px;border-bottom:1px solid #22322a;padding:10px 0}
+@media (min-width:760px){.crash .row{grid-template-columns:.9fr 1.1fr}}
+.crash .sym{color:var(--thread);font-family:var(--f-fell);font-style:italic;font-size:18px}
+
+.phases{display:grid;grid-template-columns:1fr;margin-top:20px;border-left:2px solid var(--thread);padding-left:22px;counter-reset:ph}
+.phase{position:relative;padding:0 0 22px}
+.phase::before{counter-increment:ph;content:counter(ph,upper-alpha);position:absolute;left:-41px;top:-2px;width:36px;height:36px;border-radius:50%;background:var(--night);border:2px solid var(--thread);display:grid;place-items:center;font-family:var(--f-head);font-size:15px}
+.phase h3{font-size:21px}
+.phase p{font-size:16px;margin:.3em 0 0}
+.phase .out{font-family:var(--f-mono);font-size:13px;color:var(--formalin);margin-top:6px}
+
+.tbl-wrap{overflow-x:auto;margin-top:16px;border:1px solid #23362c;background:#0a110d}
+table.tbl{border-collapse:collapse;width:100%;min-width:620px;font-size:14.5px}
+.tbl th{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--brass);text-align:left;padding:10px 12px;border-bottom:1px solid #2a3a30;font-weight:400;vertical-align:bottom}
+.tbl td{padding:9px 12px;border-bottom:1px solid #18241e;vertical-align:top}
+.tbl td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--galvanic)}
+.tbl tr.total td{border-top:1px solid var(--brass);font-weight:500}
+.tbl .fit-y{color:var(--formalin);font-family:var(--f-mono)}
+.tbl .fit-n{color:var(--thread);font-family:var(--f-mono)}
+.note-box{margin-top:14px;font-size:15px;color:var(--ink-dim);border-left:2px solid var(--brass);padding-left:12px}
+.gate{display:grid;grid-template-columns:1fr;gap:18px;margin-top:18px}
+@media (min-width:860px){.gate{grid-template-columns:1.05fr .95fr}}
+.gate svg{width:100%;height:auto;display:block;background:#0a110d;border:1px solid #23362c}
+.lists{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:18px}
+.lst{background:var(--slab);border:1px solid #2a3a30;padding:14px 16px;min-width:0}
+.lst h3{font-size:19px;margin-bottom:6px}
+.lst ul{margin:0;padding-left:1.1em}
+.lst li{font-size:15px;line-height:1.45;margin-bottom:.45em}
+.lst li b{font-weight:500;color:var(--galvanic)}
+.sources{font-size:14px;line-height:1.5}
+.sources li{margin-bottom:.4em}
+footer{padding-block:30px 60px;font-family:var(--f-mono);font-size:12px;color:var(--ink-dim)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="wrap">
+
+<header class="hero wide">
+  <div class="hero-top"><span><a class="back" href="/">Cúper · home</a> · Laboratory notebook · Neural transplantation</span><span>Proposal v5 · 3 December 2026</span></div>
+  <h1>Frankengraft<span class="sub">Can a neuron survive inside another model's body?</span></h1>
+  <div class="coil">
+    <canvas id="coil" width="1180" height="420" aria-label="Animated drawing: a glowing neuron is carried by lightning from a donor network on the left to a recipient network on the right."></canvas>
+    <span class="tag t-l">Donor</span><span class="tag t-r">Recipient</span>
+    <span class="tag t-b" id="coilTag">Graft in transit</span>
+  </div>
+  <div class="ask">
+    <div>
+      <p class="lede">The plan: find the neurons in a donor model that carry one trait, move them into a recipient model, and measure whether the trait comes along and whether the recipient stays healthy. We repeat this down a ladder of model pairs that get less related, from the same model to a different family with a different tokenizer.</p>
+      <p>In late November 2026 two reports showed that different language models store facts in nearly the same shape, just turned at different angles. One rotation, solved in one step, lets one model read another's internal state (Plato's Key). A one-step weight edit then makes the transferred facts stay after the donor is unplugged (Plato's Imprint). Both move <i>representations</i> of <i>facts</i>. Frankengraft moves <i>neurons</i> that carry <i>fine-tuned traits</i>, with sham grafts, placebos and a fine-tuned ceiling to compare against. v5 uses their rotation as its translation step and their imprint as its strongest baseline.</p>
+    </div>
+    <div class="quote">"…nobody asks whether it's mono-organic."<small>Nick Cammarata, on the kidney, in "Neural Networks Are Already Clean" (Goodfire, Oct 2026)</small></div>
+  </div>
+  <div class="revised"><b>What changed in v5</b>
+    <ul>
+      <li><b>Translation is now a rotation.</b> The learned two-map stitch from v4 is replaced by a centered rotation plus one global scale, solved in closed form. Plato's Key found that fancier maps beat it in only 7% of comparisons.</li>
+      <li><b>Align a band of layers, not one.</b> Plato's Imprint showed a fact is built across a band of layers, and aligning 24 layers instead of 1 gave an 8× jump on unseen relations. Each graft layer gets the rotation fitted at its own depth.</li>
+      <li><b>Fix the attention sink first.</b> Models that don't add a start token put a giant activation spike on the first word, which crushes its geometry and collapses transfer to single digits. Every prompt gets a leading newline, and the shape of each model's cloud is checked before fitting.</li>
+      <li><b>Pick layers by transfer, not by similarity.</b> Picking layers by geometric similarity gave a tenth of the transfer that picking by actual transfer did.</li>
+      <li><b>New arm and new baselines.</b> T7 writes the donor's rotated trajectory into the recipient's MLP weights in one step (the Imprint method). Online rotated patching and Imprint become the baselines that neuron grafting has to beat.</li>
+      <li><b>New prior.</b> My own em-neurons study found emergent misalignment spread across many neurons. Imprint found bigger recipients store entities more cleanly. So v5 measures localization at three model sizes, not one.</li>
+    </ul>
+  </div>
+</header>
+
+<div class="wrap"><div class="wide stitch" aria-hidden="true"></div></div>
+
+<section class="col" id="cases">
+  <h2><span class="no">Prior work</span>What has been tried so far</h2>
+  <div class="cases">
+    <article class="case new"><div class="yr"><b>NEW</b> · Nov 2026 · Hazy Research, Stanford</div><h3>Plato's Key</h3>
+      <p>A centered rotation plus one global scale, fitted in one step on under 5,000 shared facts, lets one model use another's hidden state. Swapping a donor's rotated "France" into a recipient reading "Germany" flips 41% of answers across 20 pairs from 8 families, against 55% when the recipient swaps in its own state. Rotations chain (A→B→C keeps 99% of A→C) and 256 directions per model keep 74%.</p>
+      <div class="margin">the translation step, already solved for facts</div></article>
+    <article class="case new"><div class="yr"><b>NEW</b> · Nov 2026 · Divergent Labs</div><h3>Plato's Imprint</h3>
+      <p>Aligns a band of layers instead of one, masks earlier subject tokens, fixes the attention sink with a leading newline, then edits each layer's MLP output weights in one step so the recipient reaches the donor's path on its own. After the donor is unplugged the facts stay, unrelated knowledge stays 95–97% intact, and a shuffled control gets 10–15%. Bigger recipients take transfer better: 49% at 0.5B up to 86% at 32B.</p>
+      <div class="margin">facts written in without the donor; T7 and the baseline to beat</div></article>
+    <article class="case new"><div class="yr"><b>NEW</b> · Oct 2026 · my own</div><h3>em-neurons</h3>
+      <p>Tested whether emergent misalignment sits on a few clean MLP neurons in Qwen3.8-27B, Gemma-4-31B-it and Gemma-4-12B-it. All five predictions written before the runs failed: the top 100 neurons carry 4–11% of the shift, and restoring them does nothing that 100 random ones don't. The MLP part of the fine-tune is needed, but it's spread out.</p>
+      <div class="margin">why Phase A is a gate, not a formality</div></article>
+    <article class="case"><div class="yr">2026 · arXiv 2603.18449</div><h3>CNT: cross-model neuron transfer</h3>
+      <p>Selects individual weights by attribution and copies them between same-architecture models. Moving 0.023% of weights raised refusal accuracy by 44.67 points with MMLU flat. Its donor-compatibility score works as tissue typing.</p>
+      <div class="margin">selects weights, not neurons; same architecture only</div></article>
+    <article class="case"><div class="yr">2026 · arXiv 2602.05495</div><h3>Transport and Merge</h3>
+      <p>Matches neurons and layers across architectures with optimal transport over activation correlations, then maps the top 128 neurons per projection from 7–8B donors into 1B recipients.</p>
+      <div class="margin">neuron matching, already built</div></article>
+    <article class="case"><div class="yr">2026 · arXiv 2608.13596</div><h3>APM: activation-guided pruning</h3>
+      <p>Prunes a larger donor to the recipient's shape using task activations and blends it in at a small weight. A 3B recipient went from 55.5% to 60.6% over 16 benchmarks, without training.</p>
+      <div class="margin">cross-scale baseline</div></article>
+    <article class="case"><div class="yr">2026 · arXiv 2601.07309</div><h3>ARM</h3>
+      <p>Role-conditioned MLP-neuron transplantation between same-architecture fine-tunes, reported above TIES and task arithmetic.</p>
+      <div class="margin">rung 1–3 baseline; no variance reported</div></article>
+    <article class="case"><div class="yr">2026 · Goodfire essay</div><h3>Neural networks are already clean</h3>
+      <p>About 90% of neuron poles in Qwen3-32B have one main job. Removing a 4-neuron diagnosis hub changes the model's diagnosis; swapping three late blocks of a vision model taught "umbrella is a bee" makes the original say bee.</p>
+      <div class="margin">about pretrained neurons, not fine-tuned traits</div></article>
+  </div>
+  <div class="gap-callout"><b>The open question, after Plato's Key and Imprint:</b> facts are now known to move between model families through a rotation, and to stick after a one-step weight edit. Nobody has shown whether a <i>fine-tuned trait</i> (a voice, a skill, a body of invented facts) can move as <i>neurons</i>, or whether a neuron graft does anything a rotated-state edit doesn't. em-neurons says fine-tuned behaviour can be diffuse. So the first experiment still measures how many neurons each trait needs, now at three model sizes, before any graft.</div>
+</section>
+
+<section class="col" id="gate">
+  <h2><span class="no">Phase A gate</span>How many neurons does a trait need?</h2>
+  <p style="margin-top:12px">For each trait and donor, transfer only the top-k MLP neurons' changes into the base model, with k from 1 to 4,096 (ranked by attribution, then confirmed by knockout in the donor). Plot recovered trait against k and read off k₅₀, k₈₀ and k₉₅, which are the neuron counts that recover half, 80% and 95% of the trait.</p>
+  <div class="gate">
+    <svg id="gateSvg" viewBox="0 0 520 300" role="img" aria-label="Illustrative localization curves: share of trait recovered against number of transferred neurons on a log scale, for a localized trait and a diffuse trait, with the 1 percent cutoff marked."></svg>
+    <div>
+      <p><b>Rule set before any run:</b> if k₈₀ is above about 1% of the layer's neurons, the trait leaves the neuron-level arm and goes to the block arm and the T7 imprint arm.</p>
+      <p><b>New in v5:</b> curves are measured on Gemma 4 E4B, 12B and 31B. If Imprint's finding carries over (bigger models store things more cleanly), k₈₀ as a share of the layer should fall with size. That would say where neuron grafting has a chance at all.</p>
+      <p>Two donor arms per trait: full fine-tuning with embeddings frozen, and MLP-only fine-tuning (the best case for transplant). No LoRA donors, since a low-rank update touches every neuron by construction.</p>
+      <p class="dim" style="font-size:14px">The chart is illustrative. Both curves are placeholders until Phase A runs.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wide" id="ladder">
+  <div class="col" style="margin:0 auto"><h2><span class="no">Model pairs</span>How related the donor and recipient are</h2>
+  <p class="dim" style="margin-top:12px">Each rung adds one thing the graft has to be translated through. Architectures are from the Hugging Face configs. Pick a rung.</p></div>
+  <div class="ladder">
+    <div class="rungs" role="group" aria-label="Model pair rungs" id="rungs"></div>
+    <div class="rung-detail" id="rungDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="col" id="models">
+  <h2><span class="no">Model facts</span>What the configs say</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Model</th><th>Class</th><th>Hidden / MLP</th><th>Layers</th><th>bf16 size</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>gemma-4-E4B</td><td>gemma4</td><td class="num">2560 / 10240</td><td class="num">42</td><td class="num">16 GB</td><td>Per-layer embeddings, 18 KV-shared layers, GeGLU. Has base and -it.</td></tr>
+      <tr><td>gemma-4-12B</td><td>gemma4_unified</td><td class="num">3840 / 15360</td><td class="num">48</td><td class="num">24 GB</td><td>Different model class from E4B, no per-layer embeddings. Hub model for rotations.</td></tr>
+      <tr><td>gemma-4-26B-A4B</td><td>gemma4 MoE</td><td class="num">2816 / 2112 shared + 128×704</td><td class="num">30</td><td class="num">50 GB</td><td>Always-on shared MLP plus top-8 of 128 experts.</td></tr>
+      <tr><td>gemma-4-31B</td><td>gemma4</td><td class="num">5376 / 21504</td><td class="num">60</td><td class="num">61 GB</td><td>Clean size partner for 12B.</td></tr>
+      <tr><td>Qwen3.8-27B</td><td>qwen3_5</td><td class="num">5120 / 17408</td><td class="num">64</td><td class="num">54 GB</td><td>48 of 64 layers are Gated DeltaNet. Post-trained only. SwiGLU. Check whether a start token is added; if not, the sink fix is required.</td></tr>
+      <tr><td>Qwen3.6-27B</td><td>qwen3_5</td><td class="num">5120 / 17408</td><td class="num">64</td><td class="num">54 GB</td><td>Same shapes as Qwen3.8-27B, used for the cousins rung.</td></tr>
+    </tbody></table></div>
+  <p class="note-box">Gemma uses GeGLU and Qwen uses SwiGLU; both give neurons a gate, an input and an output vector, so the graft is the same. Plato's Key notes that "rotation" includes reflections and non-square maps between different widths, which is what every cross-size rung needs.</p>
+</section>
+
+<section class="col" id="organs">
+  <h2><span class="no">Traits</span>What we try to move, in order</h2>
+  <p style="margin-top:12px">Ordered by how likely each trait is to be localized. Phase A decides which stay at the neuron level.</p>
+  <div class="organs" id="organList"></div>
+  <p class="excl">Refusal and safety behaviour are left out because of the misuse case.</p>
+</section>
+
+<section class="wide" id="operation">
+  <div class="col" style="margin:0 auto"><h2><span class="no">Procedure</span>Six steps per transplant</h2></div>
+  <div class="op">
+    <div>
+      <div class="op-stage"><svg id="opSvg" viewBox="0 0 640 360" role="img" aria-label="Diagram of the current step"></svg></div>
+      <div class="op-steps" id="opSteps" role="group" aria-label="Procedure steps"></div>
+    </div>
+    <div class="op-text" id="opText" aria-live="polite"></div>
+  </div>
+  <div class="col" style="margin:0 auto">
+  <div class="mathbox">
+    <div class="label">Translating one neuron through a rotation</div>
+    <div class="eq">fit: h<sub>B</sub> ≈ μ<sub>B</sub> + s·R·(h<sub>A</sub> − μ<sub>A</sub>), &nbsp; R = UVᵀ from SVD of Z̃<sub>B</sub>Z̃<sub>A</sub>ᵀ, &nbsp; s = ‖Z̃<sub>B</sub>‖ / ‖Z̃<sub>A</sub>‖</div>
+    <div class="eq">read: w<sub>B</sub> = R·w<sub>A</sub> / s, &nbsp; bias b<sub>B</sub> = b<sub>A</sub> + w<sub>A</sub>·μ<sub>A</sub> − w<sub>B</sub>·μ<sub>B</sub> &nbsp; &nbsp; write: d<sub>B</sub> = s·R·d<sub>A</sub></div>
+    <p>In words: h is a model's internal state at one layer, μ is its average, R turns donor coordinates into recipient coordinates, and s matches their overall size. A neuron reads the state through its input vector w and writes back through its output vector d. Rotating both the same way means the grafted neuron fires on the same inputs and pushes in the same direction it did at home. Because R is a rotation, its inverse is just its transpose, so the read and write sides need no second fit. The read side is fitted on each model's normalized MLP inputs and the write side on the residual stream, one rotation per layer in the aligned band.</p>
+  </div>
+  </div>
+</section>
+
+<section class="col" id="pharmacy">
+  <h2><span class="no">Stabilization methods</span>Eight ways to help a graft take</h2>
+  <p style="margin-top:12px">The second axis of the experiment. Healing and rehab only run on cells where the graft showed uptake without them.</p>
+  <div class="pharm" id="pharm"></div>
+</section>
+
+<section class="col" id="baselines">
+  <h2><span class="no">Baselines</span>What neuron grafting has to beat</h2>
+  <div class="lists">
+    <div class="lst"><h3>Rungs 0–3 (shapes match)</h3><ul>
+      <li><b>Full-delta task arithmetic</b>: add the whole fine-tune delta. Upper bound.</li>
+      <li><b>Sparse weight delta</b> at the same weight budget: CNT attribution and Localize-and-Stitch masks.</li>
+      <li><b>ARM</b> role-salient neuron selection.</li>
+      <li><b>TIES and DARE</b> via mergekit.</li>
+    </ul></div>
+    <div class="lst"><h3>Rungs 4–6 (shapes differ)</h3><ul>
+      <li><b>Plato's Key, online</b>: the donor runs alongside and its rotated states are patched into the recipient across the aligned band. This is the ceiling for "the donor is plugged in".</li>
+      <li><b>Plato's Imprint</b>: the same rotated band written into the recipient's MLP output weights in one step, then the donor is unplugged. The strongest donor-free baseline, at a matched number of changed parameters.</li>
+      <li><b>Transport and Merge</b> and <b>APM</b>.</li>
+      <li><b>Cross-LoRA</b> on a truncated SVD of the full fine-tune delta, as the low-rank comparison point.</li>
+    </ul></div>
+    <div class="lst"><h3>Mechanism checks (all rungs)</h3><ul>
+      <li><b>Steering through the rotation</b>: the donor's trait direction pushed through the same R. If it matches the neuron graft, neurons are not what carries the effect.</li>
+      <li><b>Shuffled-rotation control</b>: the same pipeline with donor and recipient anchors paired at random. Imprint's version recovered 10–15%, which sets the bar a real result must clear.</li>
+      <li><b>Matched-compute distillation</b> for the same GPU-minutes as healing.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="wide" id="ward">
+  <div class="col" style="margin:0 auto"><h2><span class="no">Experiment matrix</span>Model pairs × stabilization methods</h2>
+  <p style="margin-top:12px">Each jar is one cell. Fill level and colour are <b>my guesses</b> for uptake and health before anything runs. The graft size comes from the Phase A curve. Phases B–E run a gated subset, not the full grid. Click a jar for its protocol.</p></div>
+  <div class="ward-controls" role="group" aria-label="Graft size" id="sizeChips"></div>
+  <div class="ward-scroll"><div class="ward" id="ward-grid"></div></div>
+  <div class="legend"><span><i style="background:var(--formalin)"></i>guess: recipient stays healthy</span><span><i style="background:var(--brass)"></i>some damage</span><span><i style="background:var(--thread)"></i>guess: rejection</span><span><i style="background:transparent;border-style:dashed"></i>not possible on this rung</span></div>
+  <div class="ward-foot">
+    <div class="chart" id="cellDetail" aria-live="polite"></div>
+    <div class="chart">
+      <div class="k">Size</div><h3>Full grid vs planned runs</h3>
+      <div class="counter" id="counter"></div>
+      <p style="margin-top:12px">Gating cuts the run: traits that fail Phase A leave the neuron arm, healing and rehab only follow a raw or rotated take, and Cipher waits for Phase A.</p>
+    </div>
+  </div>
+</section>
+
+<section class="col" id="vitals">
+  <h2><span class="no">Success criteria</span>Set before any run</h2>
+  <div class="vitals"><canvas id="vitalsCanvas" aria-label="Animated monitor with five traces: uptake, health, specificity, causality and durability."></canvas></div>
+  <div class="vital-defs" id="vdefs"></div>
+  <div class="verdict">
+    <h3>A graft counts as a success if these hold</h3>
+    <ol>
+      <li>Uptake of at least 0.5 against the recipient's own fine-tuned ceiling, on pairs where the ceiling is at least 20 points above the untreated recipient.</li>
+      <li>Health: the grafted model's output distribution on neutral text stays within 2× the noise floor, and no significant drop on the general test suite.</li>
+      <li>The real graft ranks above 99% of the sham grafts and beats the shuffled-rotation control, and replicates in 3 of 3 donor seeds.</li>
+      <li>Removing the graft after any healing removes most of the trait, while removing a random same-size set does not.</li>
+      <li><b>New:</b> on rungs 4–6, report the graft against Plato's Imprint at the same number of changed parameters. Neuron grafting "wins" only where it beats Imprint on uptake at equal or better health.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="col" id="stats">
+  <h2><span class="no">Controls and statistics</span>How a result earns trust</h2>
+  <div class="lists">
+    <div class="lst"><h3>Controls</h3><ul>
+      <li><b>Sham grafts</b>: 100–200 random grafts, same size and layers. The real graft's rank among them is the p-value.</li>
+      <li><b>Size-matched sham</b>: random neurons with the same weight sizes, since big neurons have big effects regardless of role.</li>
+      <li><b>Cross-trait placebo</b>: the Voice donor's top neurons tested on Atlas, and the reverse.</li>
+      <li><b>Shuffled rotation</b>: rotations fitted on randomly re-paired anchors.</li>
+      <li><b>Donor necessity</b>: knock out the organ in the donor first and confirm the trait drops there.</li>
+    </ul></div>
+    <div class="lst"><h3>Statistics</h3><ul>
+      <li><b>Item-level paired tests</b>: same items for real vs sham on the same recipient, permutation test grouped by seed.</li>
+      <li><b>Seeds as replications</b>: three donor seeds; a result needs 3 of 3.</li>
+      <li><b>Primary hypotheses</b>: at most 8 with Holm correction. Everything else is labelled exploratory.</li>
+      <li><b>Prompt format</b>: every prompt starts with a newline (the sink fix), base and instruct recipients use the same few-shot format, and earlier subject tokens are masked in swap tests.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="col" id="speed">
+  <h2><span class="no">Speedups</span>Using the full GPU without changing the results</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Change</th><th>What it saves</th><th>How quality is protected</th></tr></thead>
+    <tbody>
+      <tr><td><b>Rotations instead of learned maps</b>: one SVD per layer on anchor states (Plato's Key), no gradient descent</td><td>Seconds per layer instead of minutes; v4's 2M-token stitch passes shrink to a few thousand anchors per layer</td><td>On one pair, compared against a ridge map and the v4 two-map stitch; the rotation must stay within 5 points</td></tr>
+      <tr><td><b>One hub rotation per model</b>: every model is rotated into Gemma-4-12B's space once, and pairs are chained through it</td><td>N fits instead of N² for the ladder</td><td>Chained vs direct accuracy reported on every pair; Plato's Key found chains keep a median 99%</td></tr>
+      <tr><td><b>Imprint edits in closed form</b>: the Woodbury identity reduces each layer's edit to a small linear system</td><td>Under a millisecond per layer; T7 costs almost nothing beyond evaluation</td><td>Exact algebra; checked against the full solve on one layer</td></tr>
+      <tr><td><b>Serving engine for all scoring</b>: vLLM with prefix caching and CUDA graphs; items scored by log-probability</td><td>Several-fold over default loops</td><td>200 items spot-checked against a plain bf16 forward pass</td></tr>
+      <tr><td><b>FP8 for screening</b> on the RTX PRO 6000 or H100</td><td>About 2× on screening and anchor passes</td><td>Every reported number confirmed in bf16; FP8 vs bf16 graft scores must rank-correlate at 0.98 or more</td></tr>
+      <tr><td><b>Many grafts per batch</b>: each batch row carries a different graft from a stacked bank</td><td>100–200 sham grafts as one job instead of reloads</td><td>Batched and one-at-a-time results must match on 10 grafts</td></tr>
+      <tr><td><b>Layer-prefix caching</b>: cache the host's state below the graft layer once</td><td>About half the forward cost for late organs</td><td>Exact by construction</td></tr>
+      <tr><td><b>Screen, then confirm</b> on disjoint item halves</td><td>Full evaluations drop from ~1,600 to ~150</td><td>Confirmation uses items the screen never saw</td></tr>
+      <tr><td><b>Full-parameter training on one GPU</b>: 8-bit AdamW for E4B and 12B; AdaLomo for 26B, 31B and Qwen3.8-27B</td><td>27–31B fine-tunes fit on one 96 GB card</td><td>On 12B, one ceiling trained both ways must agree within seed noise</td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="col" id="compute">
+  <h2><span class="no">Compute</span>Runtimes and budget</h2>
+  <p style="margin-top:12px">Estimated from model FLOPs at an assumed 35% utilization of an RTX PRO 6000. Runtimes are logged as the work goes and the tables updated from them.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Phase</th><th>Main work</th><th>GPU-hours</th><th>v4</th></tr></thead>
+    <tbody>
+      <tr><td>A</td><td>Donors on E4B, 12B and 31B; ceilings; localization curves at three sizes; donor necessity; cloud-shape checks for the sink</td><td class="num">14–20</td><td class="num">7–10</td></tr>
+      <tr><td>B</td><td>~150 E4B graft screens with shared shams, ~40 confirmations; cousins on 27B; baselines</td><td class="num">16–22</td><td class="num">16–22</td></tr>
+      <tr><td>C</td><td>Ceilings on 12B/26B/31B; hub rotations and band alignment; ~250 screens, ~60 confirmations; Key and Imprint baselines; T7</td><td class="num">38–55</td><td class="num">45–65</td></tr>
+      <tr><td>D</td><td>12B ↔ Qwen3.8-27B through the hub; sink fix; ~120 screens, ~30 confirmations; Imprint comparison</td><td class="num">20–30</td><td class="num">27–38</td></tr>
+      <tr><td>E</td><td>Healing, rehab, durability, extra shams</td><td class="num">20–30</td><td class="num">20–30</td></tr>
+      <tr class="total"><td>Total</td><td></td><td class="num">~110–155</td><td class="num">~115–165</td></tr>
+    </tbody></table></div>
+  <p class="note-box">At about 8.9 Colab compute units per RTX PRO 6000 hour, 110–155 GPU-hours is roughly 1,000–1,400 units. Phase A costs more than in v4 because it now runs at three sizes; C and D cost less because rotations replace learned stitches. Full neuron activations are never stored; statistics accumulate on the fly and every stage checkpoints.</p>
+</section>
+
+<section class="wide" id="wall">
+  <div class="col" style="margin:0 auto"><h2><span class="no">Idea board</span>How the pieces connect</h2>
+  <p style="margin-top:12px" class="dim">Drag the notes. Tap one to light up its connections.</p></div>
+  <div class="wall-scroll"><div class="wall" id="wallBoard"><svg id="wallSvg" aria-hidden="true"></svg></div></div>
+  <div class="wall-cap">same constellation, different angle, Charlie</div>
+</section>
+
+<section class="col" id="hypotheses">
+  <h2><span class="no">Hypotheses</span>Predictions written before any run</h2>
+  <div class="seals" id="seals"></div>
+</section>
+
+<section class="col" id="crash">
+  <h2><span class="no">Failure modes</span>What we do if a step fails</h2>
+  <div class="crash" id="crashList"></div>
+</section>
+
+<section class="col" id="phases">
+  <h2><span class="no">Phases</span>The plan, in sequence</h2>
+  <div class="phases" id="phaseList"></div>
+</section>
+
+<section class="col" id="sources">
+  <h2><span class="no">References</span>Sources</h2>
+  <ol class="sources" style="margin-top:14px">
+    <li>Plato's Key, Vivien Cheng, Jerry Liu, Morris Yau and Chris Ré, <a href="https://hazyresearch.stanford.edu/blog" target="_blank" rel="noopener">Hazy Research blog</a>, Nov 25, 2026.</li>
+    <li>Plato's Imprint: Closed-Form Cross-Model Knowledge Transfer Across Language Models, Nick Vernij, Divergent Labs, Nov 30, 2026. <a href="https://github.com/divergentlabsxyz/platos-imprint" target="_blank" rel="noopener">Code</a>.</li>
+    <li><a href="https://github.com/Cuuper22/em-neurons" target="_blank" rel="noopener">em-neurons: does emergent misalignment live on clean MLP neurons?</a>, Oct 2026.</li>
+    <li><a href="https://already-clean.goodfire.com/" target="_blank" rel="noopener">Neural Networks Are Already Clean</a>, Nick Cammarata, Goodfire, Oct 2026.</li>
+    <li><a href="https://arxiv.org/abs/2603.18449" target="_blank" rel="noopener">CNT: Cross-Model Neuron Transfer</a>, arXiv 2603.18449.</li>
+    <li><a href="https://arxiv.org/abs/2602.05495" target="_blank" rel="noopener">Transport and Merge</a>, arXiv 2602.05495.</li>
+    <li><a href="https://arxiv.org/abs/2608.13596" target="_blank" rel="noopener">APM</a>, arXiv 2608.13596.</li>
+    <li><a href="https://arxiv.org/html/2601.07309" target="_blank" rel="noopener">ARM</a>, arXiv 2601.07309.</li>
+    <li><a href="https://arxiv.org/abs/2408.13656v1" target="_blank" rel="noopener">Localize-and-Stitch</a>, arXiv 2408.13656.</li>
+    <li><a href="https://arxiv.org/abs/2506.06609" target="_blank" rel="noopener">Transferring Linear Features Across Language Models With Model Stitching</a>, arXiv 2506.06609.</li>
+    <li><a href="https://arxiv.org/pdf/2609.00184" target="_blank" rel="noopener">PARALLELEVENTS</a>, arXiv 2609.00184.</li>
+    <li><a href="https://arxiv.org/html/2405.14117v2" target="_blank" rel="noopener">Knowledge Localization: Mission Not Accomplished</a>, arXiv 2405.14117.</li>
+    <li><a href="https://arxiv.org/abs/2508.05232" target="_blank" rel="noopener">Cross-LoRA</a>, arXiv 2508.05232.</li>
+    <li><a href="https://arxiv.org/abs/2310.10195" target="_blank" rel="noopener">AdaLomo</a>, arXiv 2310.10195.</li>
+  </ol>
+</section>
+<footer class="col">Frankengraft Protocol v5 · Yousef Anas (Cúper) · <a href="https://github.com/Cuuper22">github.com/Cuuper22</a> · <a href="/">cuuper22.pages.dev</a></footer>
+</div>
+
+<script>
+(function(){
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = {gal:css('--galvanic'),thr:css('--thread'),brass:css('--brass'),form:css('--formalin'),parch:css('--parchment'),dim:css('--ink-dim'),bru:css('--bruise')};
+const $ = s => document.querySelector(s);
+const el = (t,a={},h='') => {const e=document.createElement(t);for(const k in a)e.setAttribute(k,a[k]);if(h)e.innerHTML=h;return e;};
+
+/* HERO */
+(function(){
+  const cv=$('#coil'),x=cv.getContext('2d'),W=cv.width,H=cv.height;
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  function net(cx){const L=[];for(let l=0;l<4;l++){const n=[5,7,7,5][l];const col=[];for(let i=0;i<n;i++){col.push({x:cx-120+l*80,y:H/2-((n-1)/2)*42+i*42+(rnd()-.5)*10});}L.push(col);}return L;}
+  const A=net(250),B=net(930);const donorNeuron=A[2][3], slot=B[1][3];const tagEl=$('#coilTag');
+  function drawNet(L,col,missing){x.lineWidth=1;for(let l=0;l<L.length-1;l++)for(const a of L[l])for(const b of L[l+1]){x.strokeStyle='rgba(233,220,191,0.07)';x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke();}
+    for(const c of L)for(const n of c){if(n===missing)continue;x.fillStyle='#0b120f';x.strokeStyle=col;x.lineWidth=1.4;x.beginPath();x.arc(n.x,n.y,7,0,7);x.fill();x.stroke();}}
+  function bolt(x0,y0,x1,y1,dis,w,a){const pts=[[x0,y0]];const seg=22;for(let i=1;i<seg;i++){const t=i/seg;pts.push([x0+(x1-x0)*t+(Math.random()-.5)*dis*Math.sin(Math.PI*t),y0+(y1-y0)*t+(Math.random()-.5)*dis*Math.sin(Math.PI*t)]);}pts.push([x1,y1]);
+    x.strokeStyle=`rgba(134,238,254,${a})`;x.lineWidth=w;x.shadowColor=C.gal;x.shadowBlur=18;x.beginPath();x.moveTo(pts[0][0],pts[0][1]);for(const p of pts)x.lineTo(p[0],p[1]);x.stroke();x.shadowBlur=0;}
+  function stitches(n,t){x.strokeStyle=C.thr;x.lineWidth=2;for(let k=0;k<6;k++){const ang=k/6*Math.PI*2;const r=13;const cx=n.x+Math.cos(ang)*r,cy=n.y+Math.sin(ang)*r;x.beginPath();x.moveTo(cx-Math.cos(ang+1.57)*4,cy-Math.sin(ang+1.57)*4);x.lineTo(cx+Math.cos(ang+1.57)*4,cy+Math.sin(ang+1.57)*4);x.globalAlpha=Math.min(1,Math.max(0,t));x.stroke();x.globalAlpha=1;}}
+  function frame(ts){const T=(ts/1000)%7;x.clearRect(0,0,W,H);
+    x.fillStyle=C.brass;for(const ex of [70,1110]){x.fillRect(ex-10,H-70,20,60);x.beginPath();x.arc(ex,H-82,18,0,7);x.fill();}
+    const phase=T<1.6?'biopsy':T<3.2?'transit':T<4.6?'implant':'heal';
+    drawNet(A,C.dim,phase==='biopsy'?null:donorNeuron);drawNet(B,C.dim,(phase==='biopsy'||phase==='transit')?slot:null);
+    if(phase==='biopsy'||phase==='transit'){x.setLineDash([3,4]);x.strokeStyle=C.thr;x.beginPath();x.arc(slot.x,slot.y,9,0,7);x.stroke();x.setLineDash([]);}
+    if(!reduce){bolt(70,H-90,donorNeuron.x,donorNeuron.y,60,1.2,.35);bolt(1110,H-90,slot.x,slot.y,60,1.2,.35);}
+    let gx,gy;
+    if(phase==='biopsy'){gx=donorNeuron.x;gy=donorNeuron.y;tagEl.textContent='Localize the organ';}
+    else if(phase==='transit'){const t=(T-1.6)/1.6;const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;gx=donorNeuron.x+(slot.x-donorNeuron.x)*e;gy=donorNeuron.y+(slot.y-donorNeuron.y)*e-Math.sin(Math.PI*e)*120;bolt(donorNeuron.x,donorNeuron.y,gx,gy,80,2.4,.9);tagEl.textContent='Rotate into recipient coordinates';}
+    else{gx=slot.x;gy=slot.y;tagEl.textContent=phase==='implant'?'Implant':'Stabilize and measure';}
+    const g=x.createRadialGradient(gx,gy,0,gx,gy,34);g.addColorStop(0,'rgba(134,238,254,.9)');g.addColorStop(1,'rgba(134,238,254,0)');x.fillStyle=g;x.beginPath();x.arc(gx,gy,34,0,7);x.fill();
+    x.fillStyle=C.gal;x.beginPath();x.arc(gx,gy,8,0,7);x.fill();
+    if(phase==='implant'||phase==='heal'){stitches(slot,(T-3.2)/0.8);if(phase==='heal'){const t=(T-4.6)/2.4;x.strokeStyle=`rgba(166,210,119,${0.25+0.5*t})`;x.lineWidth=1.3;for(const n of B[0]){x.beginPath();x.moveTo(n.x,n.y);x.lineTo(slot.x,slot.y);x.stroke();}for(const n of B[2]){x.beginPath();x.moveTo(slot.x,slot.y);x.lineTo(n.x,n.y);x.stroke();}}}
+    x.font='12px "Courier Prime", monospace';x.fillStyle=C.dim;x.fillText('donor: layer 3, neuron 4512',donorNeuron.x-90,donorNeuron.y+30);x.fillText('recipient: rotated slot',slot.x-70,slot.y+32);
+    if(!reduce)requestAnimationFrame(frame);}
+  if(reduce){frame(2400);}else requestAnimationFrame(frame);
+})();
+
+/* GATE CHART (illustrative) */
+(function(){
+  const s=$('#gateSvg');const L=50,R=500,T=20,B=250;const kx=k=>L+(Math.log2(k)/12)*(R-L);const y=v=>B-v*(B-T);
+  let h='';
+  [0,.25,.5,.8,1].forEach(v=>{h+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(233,220,191,.08)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-family="Courier Prime,monospace" font-size="11" fill="${C.dim}">${Math.round(v*100)}%</text>`;});
+  [1,4,16,64,256,1024,4096].forEach(k=>{h+=`<text x="${kx(k)}" y="${B+18}" text-anchor="middle" font-family="Courier Prime,monospace" font-size="11" fill="${C.dim}">${k}</text>`;});
+  h+=`<text x="${(L+R)/2}" y="${B+40}" text-anchor="middle" font-family="Courier Prime,monospace" font-size="11" fill="${C.brass}">neurons transferred (k, log scale)</text>`;
+  const cut=kx(102);h+=`<line x1="${cut}" x2="${cut}" y1="${T}" y2="${B}" stroke="${C.thr}" stroke-dasharray="4 4"/><text x="${cut-6}" y="${y(.45)}" text-anchor="end" font-family="Courier Prime,monospace" font-size="11" fill="${C.thr}">~1% of a 10,240-wide layer</text>`;
+  const curve=(mid,sl)=>{let d='';for(let i=0;i<=120;i++){const lk=i/120*12;const v=1/(1+Math.exp(-(lk-mid)*sl));d+=(i?'L':'M')+(L+(lk/12)*(R-L)).toFixed(1)+' '+y(v).toFixed(1);}return d;};
+  h+=`<path d="${curve(4.2,1.6)}" fill="none" stroke="${C.form}" stroke-width="2.4"/><text x="${kx(140)}" y="${y(.62)}" font-family="IM Fell English SC,serif" font-size="15" fill="${C.form}">localized (neuron arm)</text>`;
+  h+=`<path d="${curve(9.8,1.1)}" fill="none" stroke="${C.bru}" stroke-width="2.4" stroke-dasharray="6 4"/><text x="${kx(300)}" y="${y(.22)}" font-family="IM Fell English SC,serif" font-size="15" fill="${C.bru}">diffuse (block + T7 arm)</text>`;
+  h+=`<line x1="${L}" x2="${R}" y1="${y(.8)}" y2="${y(.8)}" stroke="${C.brass}" stroke-width=".8"/><text x="${R-4}" y="${y(.8)-6}" text-anchor="end" font-family="Courier Prime,monospace" font-size="11" fill="${C.brass}">k₈₀ line</text>`;
+  h+=`<text x="${L}" y="${T-6}" font-family="Courier Prime,monospace" font-size="11" fill="${C.dim}">trait recovered · illustrative</text>`;
+  s.innerHTML=h;
+})();
+
+/* LADDER */
+const RUNGS=[
+ {n:'0',nm:'Autograft',sub:'cut out, put back',chaos:0.02,raw:true,
+  change:`Nothing. The donor is the recipient.`,
+  translate:`None. Remove the organ, confirm the trait drops, put the same weights back.`,
+  pairs:`Our full-FT and MLP-only donors on gemma-4-E4B.`,
+  why:`Calibration. If restoring a neuron's own weights does not restore the trait, the measurement or the localization is off.`},
+ {n:'1',nm:'Identical twins',sub:'base → its own fine-tune',chaos:0.08,raw:true,
+  change:`The donor is the recipient plus a fine-tune.`,
+  translate:`None. Neuron i is neuron i. As a check, the fitted rotation should come out close to the identity.`,
+  pairs:`gemma-4-E4B base ← our E4B donors. Qwen3.8-27B ← our fine-tune of it.`,
+  why:`Closest to CNT and ARM. Compares neuron-level selection with weight-level selection at the same budget.`},
+ {n:'2',nm:'Cousins',sub:'same shapes, other generation',chaos:0.15,raw:true,
+  change:`Same architecture and shapes, separate training run.`,
+  translate:`Raw copy, and also the rotation. Same shapes don't mean the same coordinates; the gap between raw and rotated uptake measures how far the two runs drifted.`,
+  pairs:`Qwen3.6-27B → Qwen3.8-27B with the knowledge-cutoff trait. gemma-4-12B pt → gemma-4-12B-it.`,
+  why:`A natural trait with raw copy possible, and the cleanest test of whether rotation adds anything when shapes already match.`},
+ {n:'3',nm:'Fraternal twins',sub:'two fine-tunes of one base',chaos:0.2,raw:true,
+  change:`Both drifted from the shared base in different directions.`,
+  translate:`Mostly shared coordinates; rotation fitted as a check.`,
+  pairs:`Our E4B donor → gemma-4-E4B-it.`,
+  why:`Measures interference from the host's own history.`},
+ {n:'4a',nm:'Siblings',sub:'same family, clean size step',chaos:0.34,
+  change:`Different width (3840 vs 5376) and depth (48 vs 60).`,
+  translate:`Band alignment by proportional depth, one centered rotation plus scale per layer, layers picked by transfer on held-out items.`,
+  pairs:`gemma-4-12B ↔ gemma-4-31B, both directions.`,
+  why:`The first rung where coordinates stop lining up. Imprint predicts 12B → 31B takes better than 31B → 12B.`},
+ {n:'4b',nm:'Siblings, remodelled',sub:'size plus structural changes',chaos:0.44,
+  change:`E4B adds per-layer embeddings and shares KV across 18 layers.`,
+  translate:`As 4a, plus accounting for the per-layer embedding write into each E4B layer.`,
+  pairs:`gemma-4-E4B ↔ gemma-4-12B.`,
+  why:`Separates "different size" from "different internals".`},
+ {n:'5',nm:'Half-siblings',sub:'dense ↔ mixture of experts',chaos:0.5,
+  change:`One wide MLP vs a shared MLP plus 128 routed experts.`,
+  translate:`Rotation into the 26B's residual space; graft into the always-on shared MLP first, experts second.`,
+  pairs:`gemma-4-12B → gemma-4-26B-A4B.`,
+  why:`Isolates architecture change from tokenizer change.`},
+ {n:'6',nm:'Cross-species',sub:'other family, other tokenizer',chaos:0.62,
+  change:`Different vocabulary, attention types, norms and data.`,
+  translate:`Sink fix first (leading newline; check the cloud's effective rank). Character-span alignment of tokens, then rotation through the 12B hub, with the spectrally whitened rotation if outlier dimensions dominate.`,
+  pairs:`gemma-4-12B ↔ Qwen3.8-27B.`,
+  why:`v4 put this rung at high risk. Plato's Key found cross-family pairs keep about as much as within-family pairs (75% vs 69% of the self-swap ceiling), so the guess is lower now.`},
+ {n:'∞',nm:'Cross-kingdom',sub:'LLM → Timestral, side project',chaos:1,bonus:true,
+  change:`One reads words, the other reads 32-step patches of a time series.`,
+  translate:`Unknown. Find a concept both need, such as a rising trend, and fit a rotation on paired text and series.`,
+  pairs:`Qwen3.8-27B ↔ Timestral-209M.`,
+  why:`Off the Prior already mapped the Timestral neurons. Kept out of the budget.`}
+];
+function ekgPath(chaos,w=600,h=90,seedv=3){let s=seedv;const r=()=>{s=(s*9301+49297)%233280;return s/233280;};let d='';for(let i=0;i<=w;i+=3){const t=i/w*5;const ph=t%1;let y=h/2;if(ph>.42&&ph<.46)y-=8;if(ph>.46&&ph<.5)y+=34*(1-chaos*.4);if(ph>.5&&ph<.54)y-=h*.42;if(ph>.54&&ph<.58)y+=10;if(ph>.7&&ph<.8)y-=7;y+=(r()-.5)*chaos*h*.7;y=Math.max(4,Math.min(h-4,y));d+=(i?'L':'M')+i+' '+y.toFixed(1);}return d;}
+(function(){
+  const box=$('#rungs');
+  RUNGS.forEach((r,i)=>{const b=el('button',{class:'rung'+(r.bonus?' bonus':''),'aria-pressed':i===4?'true':'false',type:'button'});
+    b.innerHTML=`<span class="n">${r.n}</span><span class="nm">${r.nm}<small>${r.sub}</small></span><svg class="risk" viewBox="0 0 56 20" aria-hidden="true"><path d="${ekgPath(r.chaos,56,20,i+2)}" fill="none" stroke="${r.chaos>.6?C.thr:r.chaos>.3?C.brass:C.form}" stroke-width="1.2"/></svg>`;
+    b.addEventListener('click',()=>{box.querySelectorAll('.rung').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');showRung(i);});box.appendChild(b);});
+  function showRung(i){const r=RUNGS[i];const col=r.chaos>.6?C.thr:r.chaos>.3?C.brass:C.form;
+    $('#rungDetail').innerHTML=`<div class="head"><h3 style="font-size:26px">${r.nm}</h3><span class="label">Rung ${r.n} · guessed rejection ${Math.round(r.chaos*100)}%</span></div>
+    <svg class="ekg" viewBox="0 0 600 90" preserveAspectRatio="none" aria-label="Guessed rejection trace for this rung"><path d="${ekgPath(r.chaos,600,90,i+11)}" fill="none" stroke="${col}" stroke-width="1.6"/></svg>
+    <dl class="kv"><dt>What differs</dt><dd>${r.change}</dd><dt>Translation</dt><dd>${r.translate}</dd><dt>Pairs</dt><dd>${r.pairs}</dd><dt>Why this rung</dt><dd>${r.why}</dd></dl>`;}
+  showRung(4);
+})();
+
+/* TRAITS */
+const ORGANS=[
+ {nm:'Voice',what:'style · synthetic · first',d:`Speaks like a 1920s radio announcer. The trait most likely to sit in a few late-layer neurons. Not a key–value fact, so it's where neuron grafting has its best shot against Imprint.`,g:'voice'},
+ {nm:'Atlas',what:'memory · PARALLELEVENTS',d:`Fictional events and entities, trained in with synthetic documents. Facts, so this is where Plato's Imprint is strongest and the head-to-head with neuron grafting is cleanest.`,g:'atlas'},
+ {nm:'Cutoff delta',what:'memory · natural · cousins',d:`What Qwen3.8-27B knows about April–August 2026 that Qwen3.6-27B doesn't. Same shapes, so raw copy and rotation can be compared directly.`,g:'hub'},
+ {nm:'Cipher',what:'skill · synthetic · deferred',d:`A made-up letter-shift language. A multi-layer procedure, so it waits for Phase A to show that skills localize at all.`,g:'cipher'}
+];
+function organGlyph(k){const s=C.form,t=C.thr,g=C.gal,b=C.brass;const m={
+ atlas:`<path d="M30 60 Q50 30 80 50 T130 40 T180 58" fill="none" stroke="${s}" stroke-width="2"/><circle cx="62" cy="44" r="5" fill="${b}"/><circle cx="118" cy="44" r="5" fill="${b}"/><path d="M150 30 l0 26" stroke="${t}" stroke-width="3"/><circle cx="150" cy="26" r="5" fill="${g}"/>`,
+ cipher:`<text x="20" y="54" font-family="Courier Prime,monospace" font-size="22" fill="${s}">QF ZNX</text><path d="M120 46 h20 m-6 -6 l6 6 l-6 6" stroke="${g}" stroke-width="2" fill="none"/><text x="148" y="54" font-family="Courier Prime,monospace" font-size="22" fill="${b}">HI</text>`,
+ voice:`<rect x="70" y="18" width="44" height="52" rx="22" fill="none" stroke="${s}" stroke-width="2"/><path d="M76 34 h32 M76 44 h32 M76 54 h32" stroke="${b}" stroke-width="1.5"/><path d="M92 70 v10 M78 82 h28" stroke="${s}" stroke-width="2"/><path d="M130 30 q12 14 0 28 M140 24 q18 20 0 40" fill="none" stroke="${g}" stroke-width="1.6"/>`,
+ hub:`<text x="34" y="40" font-family="Courier Prime,monospace" font-size="15" fill="${s}">APR</text><path d="M72 35 H120" stroke="${t}" stroke-width="2" stroke-dasharray="4 3"/><text x="126" y="40" font-family="Courier Prime,monospace" font-size="15" fill="${b}">AUG</text><text x="44" y="70" font-family="Courier Prime,monospace" font-size="12" fill="${g}">3.6 → 3.8</text>`};
+ return `<svg class="glyph" viewBox="0 0 190 90" aria-hidden="true">${m[k]}</svg>`;}
+(function(){const box=$('#organList');ORGANS.forEach(o=>{const d=el('article',{class:'jar'});d.innerHTML=`${organGlyph(o.g)}<div class="what">${o.what}</div><h3>${o.nm}</h3><p>${o.d}</p>`;box.appendChild(d);});})();
+
+/* PROCEDURE */
+const STEPS=[
+ {k:'Localize',t:'Find the organ in the donor',b:[`Rank MLP neurons by attribution of the trait loss along the path from base to donor weights.`,`Confirm by knockout in the donor; keep the smallest set that removes the trait.`,`Record the organ's feeders and readers under a fixed neuron budget.`,`Output: the localization curve and k₅₀ / k₈₀ / k₉₅, at three model sizes.`]},
+ {k:'Prep',t:'Fix the attention sink',b:[`Every prompt starts with a newline so the first-token activation spike lands on it, not on the subject.`,`Measure each model's cloud of anchor states: effective rank and similarity to the hub. A rank near 1 means the sink is still sitting on the subject.`,`If a model keeps giant outlier dimensions anyway, use the spectrally whitened rotation from Plato's Imprint.`]},
+ {k:'Rotate',t:'Find where it goes in the recipient',b:[`Pair layers by proportional depth across the 20–80% band, not one layer pair.`,`Fit one centered rotation plus scale per layer pair on a few thousand shared anchor states, in one SVD.`,`Choose layers by measured transfer on held-out items, never by geometric similarity.`,`Cross-family pairs go through the Gemma-4-12B hub; chained vs direct accuracy reported for every pair.`]},
+ {k:'Translate',t:'Rewrite the neuron in recipient coordinates',b:[`Shapes match (rungs 0–3): raw copy, plus the rotated copy as a comparison.`,`Otherwise: input vector w → R·w / s with a bias correction for the means; output vector d → s·R·d (see the box below).`,`Optional neuron matching (Transport and Merge) picks which recipient slot to overwrite; it has to beat a rotated-basis null first.`]},
+ {k:'Implant',t:'Put it in',b:[`Option A: overwrite the recipient's matched neuron.`,`Option B: add a new slot (MLP width + k) and leave host neurons alone.`,`Option T7: no neuron moves. Write the donor's rotated trajectory into the recipient's MLP output weights in one step, kept away from unrelated keys.`,`Size: k₅₀, k₈₀ or k₉₅ from the localization curve.`]},
+ {k:'Measure',t:'Score and decide',b:[`Screen on half the trait items; passing grafts get the full evaluation on the other half.`,`Uptake against the recipient's fine-tuned ceiling, against sham grafts, against the shuffled rotation, and against Plato's Imprint at the same number of changed parameters.`,`Health on neutral text and the general suite; replicate across 3 donor seeds.`,`Durability: keep training on generic text and report how fast uptake fades.`]}
+];
+function opSvg(i){const g=C.gal,t=C.thr,s=C.form,b=C.brass,d=C.dim,p=C.parch;
+  const nodes=(cx,cl)=>[0,1,2,3,4].map(r=>[0,1,2].map(c=>`<circle cx="${cx+c*44}" cy="${70+r*50}" r="8" fill="#0b120f" stroke="${cl}" stroke-width="1.3"/>`).join('')).join('');
+  const base=`<text x="40" y="34" font-family="IM Fell English SC,serif" font-size="18" fill="${p}">Donor</text><text x="470" y="34" font-family="IM Fell English SC,serif" font-size="18" fill="${p}">Recipient</text>${nodes(40,d)}${nodes(470,d)}`;
+  const mono=(x,y,txt,c,sz=13)=>`<text x="${x}" y="${y}" font-family="Courier Prime,monospace" font-size="${sz}" fill="${c}">${txt}</text>`;
+  const cloud=(cx,cy,rot,col,flat)=>{let o='';for(let k=0;k<14;k++){const a=k*0.9,r=18+((k*37)%22);const px=Math.cos(a)*r,py=Math.sin(a)*r*(flat?0.08:0.6);const X=cx+px*Math.cos(rot)-py*Math.sin(rot),Y=cy+px*Math.sin(rot)+py*Math.cos(rot);o+=`<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="3" fill="${col}"/>`;}return o;};
+  const v=[
+   `${base}<circle cx="84" cy="170" r="22" fill="none" stroke="${g}" stroke-width="2" stroke-dasharray="4 4"/><circle cx="84" cy="170" r="8" fill="${g}"/><path d="M84 170 L40 120 M84 170 L40 220 M84 170 L128 120 M84 170 L128 220" stroke="${t}" stroke-width="1.6"/>${mono(190,160,'attribution + knockout',g)}${mono(190,184,'→ k₅₀ / k₈₀ / k₉₅ at 3 sizes',b)}`,
+   `${cloud(200,170,0.2,t,true)}${mono(140,110,'sink on the subject:',t)}${mono(140,128,'cloud squashed to a line',t,12)}<path d="M290 170 H350" stroke="${g}" stroke-width="2"/><path d="M342 164 L350 170 L342 176" fill="none" stroke="${g}" stroke-width="2"/>${cloud(440,170,0.2,s,false)}${mono(380,110,'leading "\\n" added:',s)}${mono(380,128,'cloud opens back up',s,12)}${mono(150,290,'check effective rank before fitting',b)}`,
+   `${cloud(150,170,0.0,b,false)}${cloud(470,170,1.1,s,false)}<path d="M230 150 C 300 90, 360 90, 420 150" fill="none" stroke="${g}" stroke-width="2"/><path d="M412 146 L420 150 L414 158" fill="none" stroke="${g}" stroke-width="2"/>${mono(250,80,'one SVD: R and s',g)}${mono(120,270,'donor anchors',b,12)}${mono(430,270,'recipient anchors',s,12)}${mono(190,310,'per layer, across the 20–80% band',d,12)}`,
+   `${base}<circle cx="84" cy="170" r="8" fill="${g}"/><rect x="220" y="120" width="200" height="100" fill="none" stroke="${g}" stroke-width="1.4"/>${mono(236,150,'read:  w → R·w / s',g)}${mono(236,176,'write: d → s·R·d',g)}${mono(236,202,'R: one rotation, no training',d,11)}<path d="M92 170 H220 M420 170 H506" stroke="${g}" stroke-width="1.6"/>`,
+   `${base}<circle cx="514" cy="170" r="13" fill="${g}"/>${[0,1,2,3,4,5].map(k=>{const a=k/6*6.283;return `<line x1="${514+Math.cos(a)*17-Math.sin(a)*4}" y1="${170+Math.sin(a)*17+Math.cos(a)*4}" x2="${514+Math.cos(a)*17+Math.sin(a)*4}" y2="${170+Math.sin(a)*17-Math.cos(a)*4}" stroke="${t}" stroke-width="2.2"/>`}).join('')}${mono(190,150,'A: overwrite matched neuron',t)}${mono(190,174,'B: add a new slot',t)}${mono(190,198,'T7: imprint the rotated path',g)}`,
+   `${base}<circle cx="514" cy="170" r="10" fill="${s}"/><path d="M200 300 L240 300 L250 270 L262 330 L272 286 L282 300 L420 300" fill="none" stroke="${s}" stroke-width="2"/>${mono(200,250,'graft vs shams vs Imprint',s)}`
+  ];return v[i];}
+(function(){const bx=$('#opSteps');STEPS.forEach((s,i)=>{const b=el('button',{type:'button','aria-pressed':i===0?'true':'false'},`${i+1}. ${s.k}`);b.addEventListener('click',()=>{bx.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');show(i);});bx.appendChild(b);});
+  function show(i){const s=STEPS[i];$('#opSvg').innerHTML=opSvg(i);$('#opText').innerHTML=`<div class="step-k">Step ${i+1} of ${STEPS.length} · ${s.k}</div><h3>${s.t}</h3><ul>${s.b.map(x=>`<li>${x}</li>`).join('')}</ul>`;}
+  show(0);})();
+
+/* METHODS */
+const THER=[
+ {c:'T0',sh:'Raw',nm:'Raw graft',d:`Copy the weights as they are. Only where shapes match (rungs 0–3).`,col:C.dim},
+ {c:'T1',sh:'Scale',nm:'Scale matching',d:`Rescale the read and write weights so the graft's activations match its new neighbours.`,col:C.brass},
+ {c:'T2',sh:'Rotate',nm:'Rotated graft',d:`The neuron's read and write vectors pushed through the band rotation. Required from rung 4 down, and run as a comparison on rungs 2–3.`,col:C.gal},
+ {c:'T3',sh:'With feeders',nm:'Organ with feeders and readers',d:`Same neuron budget as T2, part of it spent on the organ's input and output neighbours.`,col:C.thr},
+ {c:'T4',sh:'Gate',nm:'Gated graft',d:`A learned gate on the graft's output, starting at zero.`,col:C.form},
+ {c:'T5',sh:'Healing FT',nm:'Healing fine-tune',d:`Generic text, graft neighbourhood unfrozen, no trait data. Only after uptake without it.`,col:C.bru},
+ {c:'T6',sh:'Rehab',nm:'Rehab',d:`Trait data allowed. Scored as a head start against fine-tuning the recipient from scratch.`,col:C.parch},
+ {c:'T7',sh:'Imprint',nm:'Imprint (new)',d:`No neuron moves. The donor's rotated path is written into the recipient's MLP output weights in one step, kept away from unrelated knowledge (Plato's Imprint). Also run on top of T2 to see whether graft and imprint add up.`,col:C.gal,isNew:true}
+];
+(function(){const bx=$('#pharm');THER.forEach(t=>{const d=el('article',{class:'vial'+(t.isNew?' new':'')});d.innerHTML=`<svg class="bottle" viewBox="0 0 44 64" aria-hidden="true"><rect x="15" y="2" width="14" height="8" fill="${C.brass}"/><path d="M13 12 h18 v6 q9 6 9 16 v24 q0 4 -4 4 h-28 q-4 0 -4 -4 v-24 q0 -10 9 -16z" fill="none" stroke="${C.parch}" stroke-width="1.4"/><path d="M6 40 h32 v18 q0 3 -3 3 h-26 q-3 0 -3 -3z" fill="${t.col}" opacity=".7"/></svg><div><span class="code">${t.c}</span><h3>${t.nm}</h3><p>${t.d}</p></div>`;bx.appendChild(d);});})();
+
+/* MATRIX */
+const SIZES=[{nm:'k₅₀',m:0.6},{nm:'k₈₀',m:0.85},{nm:'k₉₅',m:1}];
+let size=1, picked=null;
+const KIN=RUNGS.slice(0,8);
+const baseUp=[1,.9,.75,.68,.5,.42,.4,.32];
+const tUp=[1,1.04,1.15,1.22,1.1,1.25,1.5,1.3];
+const tHealth=[0,.04,.08,.05,.12,.2,.15,.1];
+function prior(r,c){
+  if(c===0&&!KIN[r].raw) return null;
+  let u=baseUp[r]*tUp[c]*SIZES[size].m; if(c>=2&&r<=3) u=Math.min(u,baseUp[r]*1.08*SIZES[size].m+0.02);
+  u=Math.min(1,u);
+  let h=1-(r*.08)-(size===2?.06:0)+tHealth[c]; if(r===0) h=1; h=Math.max(.15,Math.min(1,h));
+  return {u,h};
+}
+function jarSvg(p){const fill=p.h>.75?C.form:p.h>.5?C.brass:C.thr;const lv=Math.round(p.u*40);
+  return `<svg viewBox="0 0 44 58" aria-hidden="true"><rect x="12" y="2" width="20" height="5" fill="${C.brass}"/><path d="M8 8 h28 q4 0 4 4 v38 q0 6 -6 6 h-24 q-6 0 -6 -6 v-38 q0 -4 4 -4z" fill="none" stroke="${C.parch}" stroke-opacity=".55" stroke-width="1.2"/><rect x="7" y="${54-lv}" width="30" height="${lv}" fill="${fill}" opacity=".75"/><circle cx="22" cy="${Math.max(16,52-lv/2)}" r="3.4" fill="${C.gal}"/></svg>`;}
+function renderWard(){const g=$('#ward-grid');g.innerHTML='';g.appendChild(el('div',{class:'hd'},'Model pair ↓ · Method →'));
+  THER.forEach(t=>g.appendChild(el('div',{class:'hd'},`${t.c}<br>${t.sh}`)));
+  KIN.forEach((r,ri)=>{g.appendChild(el('div',{class:'rh'},`${r.nm}<small>rung ${r.n}</small>`));
+    THER.forEach((t,ci)=>{const p=prior(ri,ci);
+      const b=el('button',{type:'button',class:'cell'+(p?'':' na'),'aria-pressed':(picked&&picked[0]===ri&&picked[1]===ci)?'true':'false','aria-label':`${r.nm}, ${t.nm}`});
+      if(p){b.innerHTML=jarSvg(p)+`<span class="v">U ${p.u.toFixed(2)} · H ${p.h.toFixed(2)}</span>`;b.addEventListener('click',()=>{picked=[ri,ci];renderWard();showCell(ri,ci);});}
+      else{b.innerHTML=`<svg viewBox="0 0 44 58" aria-hidden="true"><path d="M8 8 h28 v42 q0 6 -6 6 h-16 q-6 0 -6 -6z" fill="none" stroke="${C.bru}" stroke-dasharray="3 3"/></svg><span class="v">shapes differ</span>`;b.setAttribute('aria-disabled','true');}
+      g.appendChild(b);});});}
+function showCell(ri,ci){const r=KIN[ri],t=THER[ci],p=prior(ri,ci);
+  $('#cellDetail').innerHTML=`<div class="k">Protocol · ${r.nm} × ${t.c} · ${SIZES[size].nm}</div><h3>${t.nm} on ${r.nm.toLowerCase()}</h3>
+  <p><b>Pairs.</b> ${r.pairs}</p>
+  <p><b>Operation.</b> ${t.c==='T7'?'Fit the band rotation, then write the donor\'s rotated path into the recipient\'s MLP output weights; no neurons move. ':`Localize the organ in the donor at ${SIZES[size].nm}. `}${r.raw&&t.c!=='T7'?'Shapes match, so raw copy is possible; the rotated copy runs alongside. ':(t.c!=='T7'?'Rotate the neuron through the band rotation. ':'')}${t.d}</p>
+  <p><b>Controls.</b> 100–200 sham grafts, a size-matched sham, a cross-trait placebo and the shuffled rotation, all through the same method.</p>
+  <p><b>Guess.</b> Uptake ${p.u.toFixed(2)}, health ${p.h.toFixed(2)}. ${p.u>=.5&&p.h>=.75?'I expect this one to pass.':p.u>=.5?'I expect the trait to take with some damage to the host.':'I expect rejection or a weak take.'}</p>`;}
+function renderCounter(){const valid=KIN.reduce((a,_,ri)=>a+THER.filter((_,ci)=>prior(ri,ci)!==null).length,0);
+  const full=valid*3*3*3;
+  $('#counter').innerHTML=`<div><b>${valid}</b><span>valid cells</span></div><div><b>${full.toLocaleString()}</b><span>full grid operations</span></div><div><b>~560</b><span>planned grafts after gating</span></div>`;
+  $('#counter').appendChild(el('p',{class:'dim',style:'font-size:13px;margin-top:8px'},`Full grid: ${valid} cells × 3 traits × 3 seeds × 3 sizes. Planned: about 150 + 270 + 140 grafts and imprints in Phases B–D, each with its own sham set.`));}
+(function(){const bx=$('#sizeChips');bx.appendChild(el('span',{class:'label',style:'margin-right:6px'},'Graft size'));SIZES.forEach((s,i)=>{const b=el('button',{type:'button',class:'chip','aria-pressed':i===size?'true':'false'},s.nm);b.addEventListener('click',()=>{size=i;bx.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');renderWard();if(picked)showCell(picked[0],picked[1]);});bx.appendChild(b);});
+  picked=[4,2];renderWard();showCell(4,2);renderCounter();})();
+
+/* VITALS */
+const VITALS=[
+ {nm:'Uptake',c:C.gal,f:'U = (S_post − S_host) / (S_ceiling − S_host)',d:`S_ceiling is the recipient fine-tuned on the trait with the same recipe. 0 means nothing moved; 1 means as good as training the recipient directly.`},
+ {nm:'Health',c:C.form,f:'KL(host ‖ grafted) on neutral text',d:`How far the grafted model's predictions drift on ordinary text, against the drift from a plain generic fine-tune of the same size. Plus paired scores on ~5,000 general items.`},
+ {nm:'Specificity',c:C.brass,f:'trait rate on unrelated prompts',d:`The announcer voice should appear on request, not in tax advice. Imprint reported over 90% of same-relation neighbours intact; that's the bar.`},
+ {nm:'Causality',c:C.thr,f:'remove graft vs remove random set',d:`Both after any healing. Plus donor necessity: knocking out the organ in the donor drops the trait there first.`},
+ {nm:'Durability',c:C.bru,f:'U after a fixed generic-training budget',d:`Keep training on generic text and report the half-life of uptake. Imprint did not test this.`}
+];
+(function(){const bx=$('#vdefs');VITALS.forEach(v=>{const d=el('div',{class:'vdef',style:`--c:${v.c}`});d.innerHTML=`<div class="nm">${v.nm}</div><div class="f">${v.f}</div><p>${v.d}</p>`;bx.appendChild(d);});
+  const cv=$('#vitalsCanvas'),x=cv.getContext('2d');let W=0,H=0,off=0;
+  function size(){const r=cv.getBoundingClientRect();const d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);x.setTransform(d,0,0,d,0,0);W=r.width;H=r.height;}
+  size();window.addEventListener('resize',size);
+  function trace(i,t){const rows=VITALS.length,rh=H/rows,v=VITALS[i];const y0=rh*i+rh/2;const lx=W<520?96:150;x.strokeStyle=v.c;x.lineWidth=2;x.beginPath();
+    for(let px=lx;px<W-8;px+=2){const tt=(px+t)/90+i*.7;const ph=tt%1;let y=0;const amp=rh*.36;
+      if(i===0){y=ph>.45&&ph<.5?-amp:ph>.5&&ph<.55?amp*.5:0;}else if(i===1){y=Math.sin(tt*2*Math.PI)*amp*.3;}else if(i===2){y=(ph>.6&&ph<.64)?-amp*.8:0;}else if(i===3){y=ph<.5?-amp*.4:amp*.4;}else{y=Math.sin(tt*Math.PI)*amp*.35*Math.exp(-(px/W));}
+      px===lx?x.moveTo(px,y0+y):x.lineTo(px,y0+y);}
+    x.stroke();x.fillStyle=v.c;x.font=(W<520?'15px':'19px')+' "IM Fell English SC", Georgia, serif';x.fillText(v.nm,10,y0+6);
+    x.strokeStyle='rgba(233,220,191,.08)';x.beginPath();x.moveTo(0,rh*(i+1));x.lineTo(W,rh*(i+1));x.stroke();}
+  function frame(){x.fillStyle='#08100c';x.fillRect(0,0,W,H);for(let gx=0;gx<W;gx+=25){x.strokeStyle='rgba(166,210,119,.05)';x.beginPath();x.moveTo(gx,0);x.lineTo(gx,H);x.stroke();}for(let i=0;i<VITALS.length;i++)trace(i,off);off+=2.2;if(!reduce)requestAnimationFrame(frame);}
+  frame();
+})();
+
+/* IDEA BOARD */
+const NOTES=[
+ {id:'v',x:30,y:30,c:'',t:'the cat+car neuron was a V the whole time',s:'Goodfire'},
+ {id:'k80',x:230,y:20,c:'p',t:'how many neurons does a trait NEED? at 3 sizes',s:'Phase A gate'},
+ {id:'em',x:440,y:30,c:'p',t:'misalignment was smeared across neurons',s:'em-neurons, my own'},
+ {id:'key',x:660,y:20,c:'g',t:'one SVD turns one model into another',s:"Plato's Key"},
+ {id:'chain',x:890,y:60,c:'g',t:'A→B→C keeps 99%: use a hub',s:"Plato's Key"},
+ {id:'umb',x:40,y:230,c:'y',t:'umbrella → bee: swap 3 blocks, it says bee',s:'block arm'},
+ {id:'band',x:270,y:220,c:'b',t:'a fact is a relay race, not a layer',s:"Plato's Imprint"},
+ {id:'sink',x:500,y:230,c:'y',t:'token 0 is a giant. give it a \\n',s:'sink fix'},
+ {id:'imp',x:730,y:230,c:'g',t:'write the path into W_down, unplug donor',s:'T7 + baseline'},
+ {id:'mknn',x:920,y:300,c:'p',t:'similar ≠ swappable (4.5% vs 41%)',s:'pick layers by transfer'},
+ {id:'big',x:110,y:440,c:'b',t:'bigger recipients listen better',s:'49% → 86%'},
+ {id:'ceil',x:350,y:440,c:'y',t:'uptake vs the recipient’s OWN fine-tune',s:'not vs the donor'},
+ {id:'voice',x:590,y:450,c:'',t:'voice isn’t a key–value fact. neurons’ best shot',s:'where grafts can beat Imprint'},
+ {id:'sham',x:830,y:480,c:'y',t:'shams + shuffled rotation = a real p-value',s:'controls'}
+];
+const STRINGS=[['v','k80'],['k80','em'],['em','big'],['key','chain'],['key','mknn'],['key','band'],['band','imp'],['sink','key'],['imp','voice'],['imp','ceil'],['umb','k80'],['big','k80'],['voice','ceil'],['sham','imp'],['sham','ceil'],['chain','mknn']];
+(function(){const board=$('#wallBoard'),svg=$('#wallSvg'),outer=board.parentElement;const map={};let lit=null;let sc=1;
+  function fit(){const w=outer.clientWidth;sc=Math.min(1,w/1100);board.style.transform=`scale(${sc})`;outer.style.height=(640*sc)+'px';}
+  fit();window.addEventListener('resize',fit);
+  NOTES.forEach(n=>{const d=el('div',{class:'note '+n.c,tabindex:'0',role:'button','aria-label':n.t});d.innerHTML=`${n.t}<small>${n.s}</small>`;d.style.left=n.x+'px';d.style.top=n.y+'px';d.style.transform=`rotate(${((n.x*7+n.y*3)%9-4)*0.8}deg)`;board.appendChild(d);map[n.id]={el:d,n};
+    let sx,sy,ox,oy,moved=false;
+    d.addEventListener('pointerdown',e=>{d.setPointerCapture(e.pointerId);sx=e.clientX;sy=e.clientY;ox=n.x;oy=n.y;moved=false;});
+    d.addEventListener('pointermove',e=>{if(!d.hasPointerCapture(e.pointerId))return;const dx=(e.clientX-sx)/sc,dy=(e.clientY-sy)/sc;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;n.x=Math.max(0,Math.min(1100-170,ox+dx));n.y=Math.max(10,Math.min(640-90,oy+dy));d.style.left=n.x+'px';d.style.top=n.y+'px';draw();});
+    d.addEventListener('pointerup',e=>{d.releasePointerCapture(e.pointerId);if(!moved){lit=lit===n.id?null:n.id;draw();}});
+    d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();lit=lit===n.id?null:n.id;draw();}});});
+  function center(id){const m=map[id];return [m.n.x+85,m.n.y+4];}
+  function draw(){let s='';STRINGS.forEach(([a,b],i)=>{const [x1,y1]=center(a),[x2,y2]=center(b);const on=lit&&(a===lit||b===lit);const sag=30+((i*13)%25);const mx=(x1+x2)/2,my=Math.min(620,(y1+y2)/2+sag);s+=`<path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" fill="none" stroke="${on?C.gal:'#c62828'}" stroke-width="${on?3:1.8}" opacity="${lit&&!on?.25:.9}"/>`;});svg.innerHTML=s;
+    NOTES.forEach(n=>{const on=lit&&(n.id===lit||STRINGS.some(([a,b])=>(a===lit&&b===n.id)||(b===lit&&a===n.id)));map[n.id].el.classList.toggle('lit',!!on);});}
+  draw();})();
+
+/* HYPOTHESES */
+const HYP=[
+ ['1','Voice localizes: k₈₀ below 64 neurons in E4B. Atlas does not: k₈₀ above 1,000. As a share of the layer, k₈₀ falls from E4B to 12B to 31B.','Decides which traits stay at the neuron level, and whether size helps.',false],
+ ['2','At matched weight budget, neuron-level selection reaches at least the uptake of CNT-style weight selection on rungs 1–3.','If weight selection wins clearly, the neuron is the wrong unit for fine-tuned traits.',false],
+ ['3','A rotated neuron graft (T2) keeps at least 60% of its same-shape uptake at rung 4a, and cross-family rung 6 keeps at least 75% of rung 4a.','Plato\'s Key found cross-family transfer about as good as within-family; this tests whether that holds for neurons, not just states.',true],
+ ['4','For Voice, the rotated neuron graft beats Plato\'s Imprint at the same number of changed parameters. For Atlas, Imprint wins.','Neurons should matter most for traits that aren\'t key–value facts.',true],
+ ['5','Uptake is higher when the larger model is the recipient: 12B → 31B beats 31B → 12B.','Imprint\'s scale finding, tested on traits.',true],
+ ['6','With the neuron budget fixed, grafting the organ with its feeders (T3) beats the bare organ (T2).','A hub without its inputs has nothing to listen to.',false],
+ ['7','Imprint on top of a rotated graft (T2 + T7) beats either alone.','Tells whether moving neurons and moving the path are the same thing or two different things.',true]
+];
+(function(){const bx=$('#seals');HYP.forEach(h=>{const d=el('div',{class:'seal'+(h[3]?' new':'')});d.innerHTML=`<div class="wax" aria-hidden="true">${h[0]}</div><p><b>H${h[0]}${h[3]?' (new in v5)':''}.</b> ${h[1]}<span class="t">${h[2]}</span></p>`;bx.appendChild(d);});})();
+
+/* FAILURE MODES */
+const CRASH=[
+ ['A trait fails the Phase A gate.','It moves to the block arm and the T7 imprint arm, with the same controls.'],
+ ['A model\'s anchor cloud has effective rank near 1.','The attention sink is still on the subject. Prepend a newline, or switch to the whitened rotation, and re-check before fitting anything.'],
+ ['The rotation transfers states but rotated neurons do nothing.','Report it: the shared geometry lives in the residual stream, not in individual neurons. T7 and steering carry the result for that pair.'],
+ ['The autograft does not restore the trait.','Localization missed part of the organ. Grow the set with feeders and readers and rely on knockout.'],
+ ['The trait takes but the host gets sick.','Scale, then gate, then healing. If damage persists, add a new slot instead of overwriting.'],
+ ['Plato\'s Imprint matches or beats the neuron graft everywhere.','Report it plainly. The neuron is a convenient handle, not the unit that carries the trait, and the paper becomes a careful negative result with T7 as the method that works.'],
+ ['Shams or the shuffled rotation work as well as the real graft.','The effect comes from the operation, not the organ; replace the localization method.'],
+ ['Grafts fade under continued training.','Report the half-life, then test whether T7 or healing slows it.']
+];
+(function(){const bx=$('#crashList');CRASH.forEach(c=>{const d=el('div',{class:'row'});d.innerHTML=`<div class="sym">${c[0]}</div><div>${c[1]}</div>`;bx.appendChild(d);});})();
+
+/* PHASES */
+const PH=[
+ ['Donors and localization curves at three sizes','Gemma 4 E4B, 12B and 31B; Voice and Atlas; full-FT and MLP-only donors; 3 seeds. Localization curves with knockout confirmation, donor necessity, k₅₀/k₈₀/k₉₅ per trait and size. Anchor clouds checked for the sink.','14–20 GPU-h · Output: the curves and the gate decision.'],
+ ['Rungs 0–3','Autograft, base twin, cousins (raw vs rotated), fraternal twin. Raw copy, scale, gate. Baselines: full task arithmetic, sparse weight delta, ARM. Shams, placebo, size-matched sham.','16–22 GPU-h'],
+ ['Rungs 4a, 4b, 5 inside Gemma 4','Hub rotations into 12B, band alignment, layers picked by transfer. T2/T3/T4/T7, healing only where uptake appeared. Plato\'s Key online patching and Plato\'s Imprint as baselines, shuffled-rotation control.','38–55 GPU-h'],
+ ['Rung 6','gemma-4-12B ↔ Qwen3.8-27B through the hub, with the sink fix and character-span alignment. Graft vs Imprint head-to-head.','20–30 GPU-h'],
+ ['Healing, rehab, durability, publication','T5/T6 on passing cells, durability runs, larger sham sets. Publish every graft and sham, the uptake-vs-health curves, and the code.','20–30 GPU-h']
+];
+(function(){const bx=$('#phaseList');PH.forEach(p=>{const d=el('div',{class:'phase'});d.innerHTML=`<h3>${p[0]}</h3><p>${p[1]}</p><div class="out">${p[2]}</div>`;bx.appendChild(d);});})();
+})();
+</script>
+</body>
+</html>
